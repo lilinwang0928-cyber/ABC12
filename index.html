@@ -153,6 +153,7 @@ footer{text-align:center;font-size:13px;color:var(--muted);padding:20px}
  <button class="btn" id="stopAll">⏹ 停止</button>
  <button class="btn" id="ttsTest">🔈 測試聲音</button>
  <button class="btn" id="zbTog">🧱 積木：開</button>
+ <span>亮字</span><div class="seg" id="hlAdj"><button data-d="-1">⏩ 快一點</button><button data-d="0" id="hlPct">100%</button><button data-d="1">⏪ 慢一點</button></div>
 </div>
 <div id="ttsNote" style="display:none;max-width:980px;margin:8px auto 0;padding:8px 12px;background:#fff3d6;border:1px solid #e0a100;border-radius:10px;font-size:14px"></div>
 <main id="main"></main>
@@ -196,8 +197,9 @@ function wrapW(node,text){if(node._w&&node._wt===text)return node._w;var plainT=
 /* 亮字計時：瀏覽器不回報朗讀位置時，依音節估算；每念完一句就用實際秒數校正速度（每個聲音分開記） */
 function wWeight(w){var x=w.toLowerCase().replace(/[^a-z]/g,''),sy=(x.replace(/e$/,'').match(/[aeiouy]+/g)||[]).length||1;if(/\d/.test(w))sy=Math.max(sy,w.replace(/\D/g,'').length);var p=0;if(/[,;:]$/.test(w))p=0.9;if(/[.!?]["'”]?$/.test(w))p=0.6;return sy+0.35+p}
 var MSU_D={};function vkey(){var v=pickVoice();return (v?v.name:'default')+'|'+ACC}
-function MSU(){var k=vkey();if(MSU_D[k]==null)MSU_D[k]=LS.get('abc294_msu',{})[k]||250;return MSU_D[k]}
-function learnMSU(obs){if(!(obs>60&&obs<600))return;var k=vkey(),cur=MSU();MSU_D[k]=cur*0.55+obs*0.45;var all=LS.get('abc294_msu',{});all[k]=Math.round(MSU_D[k]);LS.set('abc294_msu',all)}
+function MSU(){var k=vkey();if(MSU_D[k]==null){var v=pickVoice();MSU_D[k]=LS.get('abc294_msu2',{})[k]||(v&&/Google/.test(v.name)?175:215)}return MSU_D[k]}
+var HLF=LS.get('abc294_hlf',1);
+function learnMSU(obs){if(!(obs>60&&obs<450))return;var k=vkey(),cur=MSU();MSU_D[k]=cur*0.5+obs*0.5;var all=LS.get('abc294_msu2',{});all[k]=Math.round(MSU_D[k]);LS.set('abc294_msu2',all)}
 function speakSeq(items){if(!synth){notice('⚠️ 這個瀏覽器不支援語音朗讀。請用 Safari（iPhone／iPad）或 Chrome 開啟本頁。');return}
  var busy=synth.speaking||synth.pending;stopAll();if(busy){setTimeout(function(){run(items)},120)}else run(items)}
 function run(items){var my=queueId,i=0;
@@ -209,12 +211,12 @@ function run(items){var my=queueId,i=0;
    /* 長句在逗號處再切開，讓亮字每一小段都重新對齊語音 */
    var pp=[];parts.forEach(function(pt){var nw=pt.t.trim().split(/\s+/).length;if(nw<=9){pp.push(pt);return}var r2=/[^,;:]+[,;:]?/g,m2;while((m2=r2.exec(pt.t))){if(m2[0].trim())pp.push({t:m2[0],o:pt.o+m2.index})}});parts=pp;
    var k2=0,rate=it.r||parseFloat(SPEED);
-   (function ns(){if(my!==queueId)return;if(k2>=parts.length){hlOff();setTimeout(next,250);return}var pt=parts[k2++],lead=pt.t.length-pt.t.replace(/^\s+/,'').length,off=pt.o+lead,txt=pt.t.trim(),gotB=false,iv=null,t0=0;
+   (function ns(){if(my!==queueId)return;if(k2>=parts.length){hlOff();setTimeout(next,250);return}var pt=parts[k2++],lead=pt.t.length-pt.t.replace(/^\s+/,'').length,off=pt.o+lead,txt=pt.t.trim(),gotB=false,nB=0,lastB=-1,bT=0,bJ=-1,iv=null,t0=0;
     var inPart=ws?ws.filter(function(w){return w.s>=off&&w.s<off+txt.length}):[],wts=inPart.map(function(w){return wWeight(w.el.textContent)}),tot=wts.reduce(function(a,b){return a+b},0)||1;
-    function onb(e){if(my!==queueId||!ws)return;if(e.name&&e.name!=='word')return;gotB=true;if(iv){clearInterval(iv);iv=null}var idx=off+(e.charIndex||0),best=null;for(var q=0;q<ws.length;q++){if(ws[q].s<=idx)best=ws[q];else break}if(best)hlOn(best)}
-    function ons(){t0=Date.now();if(!inPart.length)return;hlOn(inPart[0]);var msu=MSU()/rate,cum=[],c=0;wts.forEach(function(w){cum.push(c);c+=w*msu});
-     iv=setInterval(function(){if(gotB||my!==queueId){clearInterval(iv);iv=null;return}var el=Date.now()-t0,j=0;while(j+1<cum.length&&cum[j+1]<=el)j++;hlOn(inPart[j])},40)}
-    utter(txt,rate,it.p,function(){if(iv){clearInterval(iv);iv=null}if(t0&&!gotB&&inPart.length)learnMSU((Date.now()-t0)*rate/tot);ns()},null,onb,ons)})()}}
+    function onb(e){if(my!==queueId||!ws)return;if(e.name&&e.name!=='word')return;var ci=e.charIndex||0;if(ci>lastB){nB++;lastB=ci}else return;var idx=off+ci;for(var q=0;q<inPart.length;q++){if(inPart[q].s<=idx)bJ=q;else break}bT=Date.now();if(nB>=2){gotB=true;if(bJ>=0)hlOn(inPart[bJ])}}
+    function ons(){t0=Date.now();if(!inPart.length)return;hlOn(inPart[0]);var msu=MSU()*HLF/rate,cum=[],c=0;wts.forEach(function(w){cum.push(c);c+=w*msu});
+     iv=setInterval(function(){if(my!==queueId){clearInterval(iv);iv=null;return}if(gotB&&Date.now()-bT<900)return;var el=Date.now()-t0+30,j=0;while(j+1<cum.length&&cum[j+1]<=el)j++;if(gotB&&j<bJ)j=bJ;hlOn(inPart[j])},40)}
+    utter(txt,rate,it.p,function(){if(iv){clearInterval(iv);iv=null}if(t0&&!gotB&&inPart.length)learnMSU(Math.max(0,Date.now()-t0-40)*rate/tot);ns()},null,onb,ons)})()}}
  next()}
 function say(t,el){speakSeq([{t:plain(t),el:el}])}
 function zh(t){return{t:t,lang:'zh-TW'}}
@@ -522,6 +524,7 @@ function go(id,anchor){stopAll();Object.keys(SECS).forEach(function(k){SECS[k].c
 function segInit(id,cur,cb){var seg=document.getElementById(id);[].forEach.call(seg.children,function(b){b.classList.toggle('on',b.getAttribute('data-v')===cur);b.onclick=function(){[].forEach.call(seg.children,function(x){x.classList.remove('on')});b.classList.add('on');cb(b.getAttribute('data-v'))}})}
 segInit('spd',SPEED,function(v){SPEED=v;LS.set('abc294_spd',v)});segInit('acc',ACC,function(v){ACC=v;LS.set('abc294_acc',v)});
 document.getElementById('stopAll').onclick=stopAll;
+(function(){var pc=document.getElementById('hlPct');function show(){pc.textContent=Math.round(100/HLF)+'%';pc.title='亮字速度（100% 為自動校正後的速度）；按一下回到 100%'}show();[].forEach.call(document.querySelectorAll('#hlAdj button'),function(b){b.onclick=function(){var d=+b.dataset.d;HLF=d===0?1:Math.min(1.8,Math.max(0.55,HLF*(d<0?0.9:1.1)));LS.set('abc294_hlf',HLF);show()}})})();
 document.addEventListener('click',function(e){var z=e.target.closest&&e.target.closest('.lzh');if(!z)return;e.stopPropagation();speakSeq([{t:z.textContent,lang:'zh-TW',el:z}])},true);
 (function(){var b=document.getElementById('zbTog'),off=LS.get('abc294_zboff',false);function ap(){document.body.classList.toggle('hideZb',off);b.textContent='🧱 積木：'+(off?'關':'開')}ap();b.onclick=function(){off=!off;LS.set('abc294_zboff',off);ap()}})();
 document.getElementById('ttsTest').onclick=function(){
