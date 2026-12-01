@@ -193,6 +193,11 @@ function hlTarget(it){if(it.hl===false||it.lang)return null;if(it.hl)return it.h
 function wrapW(node,text){if(node._w&&node._wt===text)return node._w;var plainT=node.textContent;if(plainT.replace(/\s+/g,' ').trim()!==text.replace(/\s+/g,' ').trim())return null;
  var ws=[],pos=0;node.textContent='';text.split(/(\s+)/).forEach(function(tok){if(!tok)return;if(/^\s+$/.test(tok)){node.append(tok)}else{var sp=document.createElement('span');sp.className='wd';sp.textContent=tok;node.append(sp);ws.push({s:pos,e:pos+tok.length,el:sp})}pos+=tok.length});node._w=ws;node._wt=text;return ws}
 /* items: [{t:text,el:element,p:pitch,lang:'zh-TW'（中文）,hl:要亮字的元素}] */
+/* 亮字計時：瀏覽器不回報朗讀位置時，依音節估算；每念完一句就用實際秒數校正速度（每個聲音分開記） */
+function wWeight(w){var x=w.toLowerCase().replace(/[^a-z]/g,''),sy=(x.replace(/e$/,'').match(/[aeiouy]+/g)||[]).length||1;if(/\d/.test(w))sy=Math.max(sy,w.replace(/\D/g,'').length);var p=0;if(/[,;:]$/.test(w))p=0.9;if(/[.!?]["'”]?$/.test(w))p=0.6;return sy+0.35+p}
+var MSU_D={};function vkey(){var v=pickVoice();return (v?v.name:'default')+'|'+ACC}
+function MSU(){var k=vkey();if(MSU_D[k]==null)MSU_D[k]=LS.get('abc294_msu',{})[k]||250;return MSU_D[k]}
+function learnMSU(obs){if(!(obs>60&&obs<600))return;var k=vkey(),cur=MSU();MSU_D[k]=cur*0.55+obs*0.45;var all=LS.get('abc294_msu',{});all[k]=Math.round(MSU_D[k]);LS.set('abc294_msu',all)}
 function speakSeq(items){if(!synth){notice('⚠️ 這個瀏覽器不支援語音朗讀。請用 Safari（iPhone／iPad）或 Chrome 開啟本頁。');return}
  var busy=synth.speaking||synth.pending;stopAll();if(busy){setTimeout(function(){run(items)},120)}else run(items)}
 function run(items){var my=queueId,i=0;
@@ -200,12 +205,16 @@ function run(items){var my=queueId,i=0;
   if(it.lang){if(it.el&&it.el.classList)it.el.classList.add('playing');utter(it.t,1,1,function(){setTimeout(next,200)},'zh-TW');return}
   var tg=hlTarget(it),ws=tg?wrapW(tg,it.t):null;
   if(SPEED==='w'&&!it.r){var tk=it.t.split(/\s+/).filter(Boolean),k=0;(function nw(){if(my!==queueId)return;if(k>=tk.length){hlOff();setTimeout(next,500);return}if(ws)hlOn(ws[k]);utter(tk[k++],0.8,it.p,function(){setTimeout(nw,650)})})()}
-  else{var parts=[],re=/[^.!?]+[.!?]*["'”]?/g,m;while((m=re.exec(it.t)))parts.push({t:m[0],o:m.index});if(!parts.length)parts=[{t:it.t,o:0}];var k2=0,rate=it.r||parseFloat(SPEED);
-   (function ns(){if(my!==queueId)return;if(k2>=parts.length){hlOff();setTimeout(next,250);return}var pt=parts[k2++],lead=pt.t.length-pt.t.replace(/^\s+/,'').length,off=pt.o+lead,txt=pt.t.trim(),gotB=false,timer=null;
-    var inPart=ws?ws.filter(function(w){return w.s>=off&&w.s<off+txt.length}):[];
-    function onb(e){if(my!==queueId||!ws)return;gotB=true;if(timer){clearTimeout(timer);timer=null}var idx=off+(e.charIndex||0),best=null;for(var q=0;q<ws.length;q++){if(ws[q].s<=idx)best=ws[q];else break}if(best)hlOn(best)}
-    function ons(){if(!inPart.length)return;hlOn(inPart[0]);var j=0;(function step(){timer=setTimeout(function(){if(gotB||my!==queueId)return;j++;if(j<inPart.length){hlOn(inPart[j]);step()}},Math.max(180,(inPart[j].e-inPart[j].s)*62+110)/rate)})()}
-    utter(txt,rate,it.p,function(){if(timer)clearTimeout(timer);ns()},null,onb,ons)})()}}
+  else{var parts=[],re=/[^.!?]+[.!?]*["'”]?/g,m;while((m=re.exec(it.t)))parts.push({t:m[0],o:m.index});if(!parts.length)parts=[{t:it.t,o:0}];
+   /* 長句在逗號處再切開，讓亮字每一小段都重新對齊語音 */
+   var pp=[];parts.forEach(function(pt){var nw=pt.t.trim().split(/\s+/).length;if(nw<=9){pp.push(pt);return}var r2=/[^,;:]+[,;:]?/g,m2;while((m2=r2.exec(pt.t))){if(m2[0].trim())pp.push({t:m2[0],o:pt.o+m2.index})}});parts=pp;
+   var k2=0,rate=it.r||parseFloat(SPEED);
+   (function ns(){if(my!==queueId)return;if(k2>=parts.length){hlOff();setTimeout(next,250);return}var pt=parts[k2++],lead=pt.t.length-pt.t.replace(/^\s+/,'').length,off=pt.o+lead,txt=pt.t.trim(),gotB=false,iv=null,t0=0;
+    var inPart=ws?ws.filter(function(w){return w.s>=off&&w.s<off+txt.length}):[],wts=inPart.map(function(w){return wWeight(w.el.textContent)}),tot=wts.reduce(function(a,b){return a+b},0)||1;
+    function onb(e){if(my!==queueId||!ws)return;if(e.name&&e.name!=='word')return;gotB=true;if(iv){clearInterval(iv);iv=null}var idx=off+(e.charIndex||0),best=null;for(var q=0;q<ws.length;q++){if(ws[q].s<=idx)best=ws[q];else break}if(best)hlOn(best)}
+    function ons(){t0=Date.now();if(!inPart.length)return;hlOn(inPart[0]);var msu=MSU()/rate,cum=[],c=0;wts.forEach(function(w){cum.push(c);c+=w*msu});
+     iv=setInterval(function(){if(gotB||my!==queueId){clearInterval(iv);iv=null;return}var el=Date.now()-t0,j=0;while(j+1<cum.length&&cum[j+1]<=el)j++;hlOn(inPart[j])},40)}
+    utter(txt,rate,it.p,function(){if(iv){clearInterval(iv);iv=null}if(t0&&!gotB&&inPart.length)learnMSU((Date.now()-t0)*rate/tot);ns()},null,onb,ons)})()}}
  next()}
 function say(t,el){speakSeq([{t:plain(t),el:el}])}
 function zh(t){return{t:t,lang:'zh-TW'}}
