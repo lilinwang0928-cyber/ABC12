@@ -51,7 +51,7 @@ h3{margin:0 0 8px;font-size:18px;display:flex;align-items:center;gap:8px;flex-wr
 .vc .ex{font-size:14px;margin-top:4px;cursor:pointer}.vc .exz{font-size:13px;color:var(--muted)}
 .star{color:#e0a100;font-size:13px}
 .ref{font-size:14px;border:1px dashed #cfc6bb;border-radius:10px;padding:6px 10px;margin-top:8px;background:#fcfaf7}
-.ref span{display:inline-block;margin-right:14px;cursor:pointer}
+.ref>span{display:inline-block;margin-right:14px;cursor:pointer}
 .focus{margin-top:8px}.fp{border-left:4px solid var(--c);padding:4px 10px;margin:6px 0;background:#fcfaf7;border-radius:0 10px 10px 0}
 .fp b{color:var(--c)}.fp .ex{font-size:14px;cursor:pointer}.fp .exz{font-size:13px;color:var(--muted)}
 details{margin-top:8px}summary{cursor:pointer;font-weight:800;color:var(--c)}
@@ -86,7 +86,8 @@ details{margin-top:8px}summary{cursor:pointer;font-weight:800;color:var(--c)}
 .choices button.right{border-color:var(--ok);background:#e9f8ef}.choices button.wrong{border-color:var(--bad);background:#fdeceb}
 .boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
 .wb{border:2px solid var(--c);border-radius:12px;padding:8px 10px;background:#fff}
-.wb b{color:var(--c)}.wb .ws span{display:inline-block;margin:2px 10px 2px 0;cursor:pointer;font-size:15px}
+.wb b{color:var(--c)}.wb .ws>span{display:inline-block;margin:2px 10px 2px 0;cursor:pointer;font-size:15px}
+.hasA{cursor:pointer}.hb{display:inline-block;font-size:.7em;margin-left:6px;opacity:.75;vertical-align:middle}.hasA:hover .hb{opacity:1}
 table.gr{width:100%;border-collapse:collapse;font-size:14px}table.gr th,table.gr td{border:1px solid var(--line);padding:6px;vertical-align:top}
 table.gr th{background:#f4efe9}table.gr th.w{background:#2a6fb5;color:#fff}table.gr th.g{background:#c0283b;color:#fff}
 .tok{display:inline-block;padding:1px 3px;border-radius:5px;cursor:pointer}
@@ -517,7 +518,12 @@ function sorLink(text){return h('a',{class:'sorlk',href:'https://sor-tone.web.ap
 var TABS=[['home','🏠 總覽','#b3202a'],['daily','☀️ 每日一句','#6b4fa0'],['hot','🔥 燒話題','#7a9a2a'],['w1','第一週 U1–2','#e07b1a'],['w2','第二週 U3–4','#2a6fb5'],['w3','第三週 U5–7','#c0283b'],['w4','第四週 U8–10','#3f8f3a'],['adv','📖 進階閱讀','#5b4fa0'],['ext','🎬 延伸學習','#0e8a8a'],['listen','🎧 會考聽力','#8a5cc2'],['gept','📋 全民英檢','#555'],['cards','🃏 單字卡','#b37a00'],['quest','🔐 單字闖關','#26456E'],['quiz','📝 小考','#333']];
 var main=document.getElementById('main'),nav=document.getElementById('nav'),SECS={};
 TABS.forEach(function(t){var b=h('button',{type:'button','data-target':t[0]},t[1]);b.style.setProperty('--tc',t[2]);b.onclick=function(){go(t[0])};nav.append(b);var s=h('section',{id:'sec-'+t[0]});SECS[t[0]]=s;main.append(s)});
-function go(id,anchor){stopAll();Object.keys(SECS).forEach(function(k){SECS[k].classList.toggle('on',k===id)});[].forEach.call(nav.children,function(b){b.classList.toggle('on',b.getAttribute('data-target')===id)});LS.set('abc294_tab',id);
+/* 標題英文語音：點標題或 🔊 念出標題裡的英文 */
+function headText(el){var t='';(function walk(n){[].forEach.call(n.childNodes,function(c){if(c.nodeType===3)t+=c.textContent;else if(c.nodeType===1&&!c.matches('.num,.tag,.kk,button,a,.zbw,.hb,img,small,.note,input,textarea')){if(/^(DIV|BR|P)$/.test(c.tagName))t+=' ';walk(c)}})})(el);
+ t=t.replace(/\[[^\]]*\]/g,' ').replace(/[｜|]/g,' ').replace(/\(\d+%\)/g,' ').replace(/\s\+\s/g,' plus ').replace(/[()]/g,' ').replace(/\bSb\b|\bsb\b/g,'somebody').replace(/\bSth\b|\bsth\b/g,'something').replace(/\bV-ing\b/g,'verb-ing').replace(/(^|\s)S\.(?=\s|$)/g,'$1subject').replace(/(^|\s)V\.(?=\s|$)/g,'$1verb').replace(/(^|\s)N\.(?=\s|$)/g,'$1noun').replace(/\badj\.(?=\s|$)/gi,'adjective').replace(/\s+/g,' ');var m=t.match(/[A-Za-z][A-Za-z0-9'’,.!?&:;\-\/() ]*[A-Za-z0-9!?.)]/g)||[];return m.filter(function(x){return /[A-Za-z]{2,}/.test(x)&&!/^(Unit|Part|Track|Test|Week|STEP)\s*\d*$/i.test(x.trim())}).map(function(x){return x.trim()}).join('. ')}
+function addHeadAudio(root){[].forEach.call((root||document).querySelectorAll('.uhead h2,.card h3,.wb>b,.ppart,.fp>b,.ht>div:first-child'),function(el){if(el.dataset.ha)return;el.dataset.ha=1;var t=headText(el);if(!t)return;el.classList.add('hasA');el.title='點一下聽英文：'+t;
+  if(!el.querySelector('.hb'))el.append(h('span',{class:'hb'},'🔊'));el.addEventListener('click',function(e){if(e.target.closest('button,a,input,.zbs,.wd'))return;e.stopPropagation();say(t)})})}
+function go(id,anchor){setTimeout(function(){addHeadAudio(SECS[id])},0);stopAll();Object.keys(SECS).forEach(function(k){SECS[k].classList.toggle('on',k===id)});[].forEach.call(nav.children,function(b){b.classList.toggle('on',b.getAttribute('data-target')===id)});LS.set('abc294_tab',id);
  if(anchor){var a=document.getElementById(anchor);if(a){a.scrollIntoView({behavior:'smooth',block:'start'});return}}window.scrollTo(0,0)}
 
 /* 控制列 */
