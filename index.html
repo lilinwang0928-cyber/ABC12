@@ -153,6 +153,7 @@ footer{text-align:center;font-size:13px;color:var(--muted);padding:20px}
  <span>口音</span><div class="seg" id="acc"><button data-v="en-US" class="on">🇺🇸 美式</button><button data-v="en-GB">🇬🇧 英式</button></div>
  <button class="btn" id="stopAll">⏹ 停止</button>
  <button class="btn" id="ttsTest">🔈 測試聲音</button>
+ <button class="btn" id="reloadBtn" title="載入最新版（略過瀏覽器快取）">🔄 重新整理</button>
  <button class="btn" id="zbTog">🧱 積木：開</button>
  <span>亮字</span><div class="seg" id="hlAdj"><button data-d="-1">⏩ 快一點</button><button data-d="0" id="hlPct">100%</button><button data-d="1">⏪ 慢一點</button></div>
 </div>
@@ -530,6 +531,7 @@ function go(id,anchor){setTimeout(function(){addHeadAudio(SECS[id])},0);stopAll(
 function segInit(id,cur,cb){var seg=document.getElementById(id);[].forEach.call(seg.children,function(b){b.classList.toggle('on',b.getAttribute('data-v')===cur);b.onclick=function(){[].forEach.call(seg.children,function(x){x.classList.remove('on')});b.classList.add('on');cb(b.getAttribute('data-v'))}})}
 segInit('spd',SPEED,function(v){SPEED=v;LS.set('abc294_spd',v)});segInit('acc',ACC,function(v){ACC=v;LS.set('abc294_acc',v)});
 document.getElementById('stopAll').onclick=stopAll;
+document.getElementById('reloadBtn').onclick=function(){stopAll();try{var u=new URL(location.href);if(/^https?:$/.test(u.protocol)){u.searchParams.set('v',Date.now());location.replace(u.toString());return}}catch(e){}location.reload()};
 (function(){var pc=document.getElementById('hlPct');function show(){pc.textContent=Math.round(100/HLF)+'%';pc.title='亮字速度（100% 為自動校正後的速度）；按一下回到 100%'}show();[].forEach.call(document.querySelectorAll('#hlAdj button'),function(b){b.onclick=function(){var d=+b.dataset.d;HLF=d===0?1:Math.min(1.8,Math.max(0.55,HLF*(d<0?0.9:1.1)));LS.set('abc294_hlf',HLF);show()}})})();
 document.addEventListener('click',function(e){var z=e.target.closest&&e.target.closest('.lzh');if(!z)return;e.stopPropagation();speakSeq([{t:z.textContent,lang:'zh-TW',el:z}])},true);
 (function(){var b=document.getElementById('zbTog'),off=LS.get('abc294_zboff',false);function ap(){document.body.classList.toggle('hideZb',off);b.textContent='🧱 積木：'+(off?'關':'開')}ap();b.onclick=function(){off=!off;LS.set('abc294_zboff',off);ap()}})();
