@@ -127,6 +127,7 @@ table.gr th{background:#f4efe9}table.gr th.w{background:#2a6fb5;color:#fff}table
 .sorlk{font-size:12px;color:#2a6fb5;text-decoration:none;margin-left:6px;white-space:nowrap}
 .hideZb .zbw{display:none}
 .wd{border-radius:4px;transition:background .1s}.hw{background:#ffe066;box-shadow:0 0 0 2px #ffe066}
+.lzh{cursor:pointer}.lzh::before{content:'🔊 ';font-size:11px}
 .lzh{display:none;font-size:13px;color:#8a7f73}.showZh .lzh{display:block}
 .cz{display:inline-block;min-width:70px;border-bottom:2px solid var(--c);text-align:center;font-weight:800;color:var(--c);padding:0 4px}
 .cz.ok{color:var(--ok);border-color:var(--ok)}.cz.no{color:var(--bad);border-color:var(--bad)}
@@ -177,8 +178,8 @@ if(synth){loadVoices();try{synth.addEventListener('voiceschanged',loadVoices)}ca
  document.addEventListener('touchend',unlock,{capture:true,once:true});document.addEventListener('click',unlock,{capture:true,once:true})}
 function notice(msg){var n=document.getElementById('ttsNote');if(n){n.innerHTML=msg;n.style.display='block'}}
 function pickVoice(lang){var L=lang||ACC,zh=/^zh/.test(L),vs=VOICES.filter(function(v){var l=(v.lang||'').replace('_','-');return zh?/^zh/i.test(l):l.indexOf(L)===0});
- var pref=zh?['Mei-Jia','美佳','Google 國語','zh-TW','Microsoft HsiaoChen','Microsoft Hanhan','Microsoft Yating','Ting-Ting']:(L==='en-US'?['Google US English','Samantha','Microsoft Aria','Microsoft Jenny','Alex']:['Google UK English Female','Google UK English Male','Daniel','Serena','Microsoft Sonia','Microsoft Libby']);
- if(zh){var tw=vs.filter(function(v){return /TW|Hant/i.test(v.lang)});for(var a=0;a<pref.length;a++)for(var b=0;b<vs.length;b++)if(vs[b].name.indexOf(pref[a])>=0||vs[b].lang.indexOf(pref[a])>=0)return vs[b];return tw[0]||vs[0]||null}
+ var pref=zh?['Google 國語（臺灣）','Google 國語 (臺灣)','Google 國語','Microsoft HsiaoChen Online','Microsoft HsiaoYu Online','Microsoft YunJhe Online','Microsoft HsiaoChen','Microsoft Hanhan','Microsoft Yating','Mei-Jia','美佳']:(L==='en-US'?['Google US English','Samantha','Microsoft Aria','Microsoft Jenny','Alex']:['Google UK English Female','Google UK English Male','Daniel','Serena','Microsoft Sonia','Microsoft Libby']);
+ if(zh){var tw=vs.filter(function(v){return /TW|Hant/i.test(v.lang.replace('_','-'))});for(var a=0;a<pref.length;a++){for(var b=0;b<tw.length;b++)if(tw[b].name.indexOf(pref[a])>=0)return tw[b];for(var c=0;c<vs.length;c++)if(vs[c].name.indexOf(pref[a])>=0)return vs[c]}return tw[0]||vs.filter(function(v){return /HK/i.test(v.lang)})[0]||vs[0]||null}
  for(var i=0;i<pref.length;i++){for(var j=0;j<vs.length;j++)if(vs[j].name.indexOf(pref[i])>=0)return vs[j]}return vs[0]||null}
 var HLW=null;function hlOff(){if(HLW){HLW.classList.remove('hw');HLW=null}}function hlOn(w){hlOff();if(w&&w.el){HLW=w.el;HLW.classList.add('hw')}}
 function stopAll(){queueId++;if(synth)synth.cancel();hlOff();if(playingEl){playingEl.classList.remove('playing');playingEl=null}}
@@ -196,7 +197,7 @@ function speakSeq(items){if(!synth){notice('⚠️ 這個瀏覽器不支援語�
  var busy=synth.speaking||synth.pending;stopAll();if(busy){setTimeout(function(){run(items)},120)}else run(items)}
 function run(items){var my=queueId,i=0;
  function next(){if(my!==queueId)return;hlOff();if(playingEl){playingEl.classList.remove('playing');playingEl=null}if(i>=items.length)return;var it=items[i++];if(it.el){playingEl=it.el;it.el.classList.add('playing')}
-  if(it.lang){utter(it.t,1,1,function(){setTimeout(next,200)},it.lang);return}
+  if(it.lang){if(it.el&&it.el.classList)it.el.classList.add('playing');utter(it.t,1,1,function(){setTimeout(next,200)},'zh-TW');return}
   var tg=hlTarget(it),ws=tg?wrapW(tg,it.t):null;
   if(SPEED==='w'&&!it.r){var tk=it.t.split(/\s+/).filter(Boolean),k=0;(function nw(){if(my!==queueId)return;if(k>=tk.length){hlOff();setTimeout(next,500);return}if(ws)hlOn(ws[k]);utter(tk[k++],0.8,it.p,function(){setTimeout(nw,650)})})()}
   else{var parts=[],re=/[^.!?]+[.!?]*["'”]?/g,m;while((m=re.exec(it.t)))parts.push({t:m[0],o:m.index});if(!parts.length)parts=[{t:it.t,o:0}];var k2=0,rate=it.r||parseFloat(SPEED);
@@ -512,12 +513,13 @@ function go(id,anchor){stopAll();Object.keys(SECS).forEach(function(k){SECS[k].c
 function segInit(id,cur,cb){var seg=document.getElementById(id);[].forEach.call(seg.children,function(b){b.classList.toggle('on',b.getAttribute('data-v')===cur);b.onclick=function(){[].forEach.call(seg.children,function(x){x.classList.remove('on')});b.classList.add('on');cb(b.getAttribute('data-v'))}})}
 segInit('spd',SPEED,function(v){SPEED=v;LS.set('abc294_spd',v)});segInit('acc',ACC,function(v){ACC=v;LS.set('abc294_acc',v)});
 document.getElementById('stopAll').onclick=stopAll;
+document.addEventListener('click',function(e){var z=e.target.closest&&e.target.closest('.lzh');if(!z)return;e.stopPropagation();speakSeq([{t:z.textContent,lang:'zh-TW',el:z}])},true);
 (function(){var b=document.getElementById('zbTog'),off=LS.get('abc294_zboff',false);function ap(){document.body.classList.toggle('hideZb',off);b.textContent='🧱 積木：'+(off?'關':'開')}ap();b.onclick=function(){off=!off;LS.set('abc294_zboff',off);ap()}})();
 document.getElementById('ttsTest').onclick=function(){
  if(!synth){notice('⚠️ 這個瀏覽器沒有語音朗讀功能。請用 <b>Safari</b>（iPhone／iPad）或 <b>Chrome</b> 開啟本頁網址。');return}
  loadVoices();var en=VOICES.filter(function(v){return /^en/i.test(v.lang)}).length,v=pickVoice(),started=false,t0=Date.now();
- var u=new SpeechSynthesisUtterance('Hello! Can you hear me?');u.lang=ACC;if(v)u.voice=v;u.onstart=function(){started=true};KEEP.push(u);synth.cancel();synth.speak(u);
- setTimeout(function(){notice((started?'✅ 語音已開始播放（'+(v?esc(v.name):'系統預設聲音')+'）。<br>若仍聽不到：<b>iPhone 請把左側靜音鍵撥回響鈴</b>、調高音量，並確認沒有連著藍牙耳機。':'⚠️ 語音沒有啟動。')+'<br>系統英文語音數：'+en+(en?'':'（找不到英文語音，請到「設定 → 輔助使用 → 朗讀內容 → 聲音」下載英文語音）')+(started?'':'<br>如果您是在 Claude App 裡預覽，App 內可能不允許朗讀，請改用 Safari／Chrome 開啟網址（或部署到 GitHub Pages 後的網址）。'))},1500)};
+ var zv=pickVoice('zh-TW');var u=new SpeechSynthesisUtterance('Hello! Can you hear me?');u.lang=ACC;if(v)u.voice=v;u.onstart=function(){started=true};KEEP.push(u);synth.cancel();synth.speak(u);
+ setTimeout(function(){notice((started?'✅ 語音已開始播放（'+(v?esc(v.name):'系統預設聲音')+'）。<br>若仍聽不到：<b>iPhone 請把左側靜音鍵撥回響鈴</b>、調高音量，並確認沒有連著藍牙耳機。':'⚠️ 語音沒有啟動。')+'<br>中文語音：'+(zv?esc(zv.name)+(/Google 國語/.test(zv.name)?' ✅':'（找不到 Google 國語（臺灣），已改用最接近的臺灣華語聲音；用 Chrome 開啟就會有 Google 國語）'):'找不到中文語音')+'<br>系統英文語音數：'+en+(en?'':'（找不到英文語音，請到「設定 → 輔助使用 → 朗讀內容 → 聲音」下載英文語音）')+(started?'':'<br>如果您是在 Claude App 裡預覽，App 內可能不允許朗讀，請改用 Safari／Chrome 開啟網址（或部署到 GitHub Pages 後的網址）。'))},1500)};
 
 /* ============ 共用元件 ============ */
 function vocabCards(list){var g=h('div',{class:'vocab'});list.forEach(function(v){var c=h('div',{class:'vc'});
@@ -608,7 +610,7 @@ function partCard(p,u){var c=h('div',{class:'card',id:u.id+'-'+p.n});var model;
  if(p.lines){var spk={},order=[];var items=p.lines.map(function(l,i){var sp=l.split('|')[0],t=l.slice(sp.length+1);if(!(sp in spk)){spk[sp]=order.length;order.push(sp)}var el=h('div',{class:'line'},h('span',{class:'sp'+(spk[sp]%2?' b':'')},sp),h('div',null,h('span',{class:'en'},t),zh[i]?h('div',{class:'lzh'},zh[i]):null));var it={t:t,el:el,p:spk[sp]%2?0.85:1.12};el.onclick=function(){speakSeq([it])};body.append(el);return it});model=items}
  else{var items2=p.paras.map(function(t,i){var el=h('div',{class:'para'},h('div',{class:'en'},t),zh[i]?h('div',{class:'lzh'},zh[i]):null);var it={t:t,el:el};el.onclick=function(){speakSeq([it])};body.append(el);return it});model=items2}
  c.append(body);
- c.append(h('div',{class:'row'},h('button',{class:'btn pri',type:'button',onclick:function(){speakSeq(model)}},'▶ 全文朗讀'),h('button',{class:'btn',type:'button',onclick:function(){body.classList.toggle('hideEn')}},'🙈 遮住英文跟讀'),zh.length?h('button',{class:'btn',type:'button',onclick:function(){body.classList.toggle('showZh')}},'中 中文翻譯'):null,recorder(function(){return model})));
+ c.append(h('div',{class:'row'},h('button',{class:'btn pri',type:'button',onclick:function(){speakSeq(model)}},'▶ 全文朗讀'),h('button',{class:'btn',type:'button',onclick:function(){body.classList.toggle('hideEn')}},'🙈 遮住英文跟讀'),zh.length?h('button',{class:'btn',type:'button',onclick:function(){body.classList.toggle('showZh')}},'中 中文翻譯'):null,zh.length?h('button',{class:'btn',type:'button',onclick:function(){body.classList.add('showZh');speakSeq([].map.call(body.querySelectorAll('.lzh'),function(z){return{t:z.textContent,lang:'zh-TW',el:z}}))}},'🔊 念中文翻譯'):null,recorder(function(){return model})));
  c.append(h('div',{class:'note'},'點任一句可單句播放；「🙈 遮住英文」後用聽的跟讀，再錄音比較。'));
  if(p.vocab){c.append(h('h3',{style:'margin-top:12px;font-size:16px'},'📘 重點單字'),vocabCards(p.vocab))}
  c.append(refBox(p.ref));
